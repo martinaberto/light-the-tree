@@ -1,0 +1,17 @@
+# pixi environment
+.pixi/
+
+# Your recordings (EEG data stays on this PC)
+recordings/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

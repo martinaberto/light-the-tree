@@ -1,0 +1,28 @@
+# BrainAccess SDK – proprietary, not redistributed with this sample.
+# Download it and unzip it next to ChristmasTree.xcodeproj (see README).
+BrainAccessKit-1.0.0
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+ChristmasTree.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/

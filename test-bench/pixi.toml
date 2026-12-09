@@ -1,0 +1,20 @@
+[workspace]
+name = "christmas-tree-test"
+version = "0.1.0"
+description = "Test bench for the Light the Tree algorithm: real BrainAccess headsets through BrainAccess Board, same screens as the iOS app"
+channels = ["conda-forge"]
+platforms = ["win-64", "osx-arm64", "osx-64", "linux-64"]
+
+[dependencies]
+python = "3.12.*"
+numpy = ">=1.26"
+matplotlib = "*"   # plots in tools/analyze.py
+pytest = "*"
+
+[pypi-dependencies]
+pylsl = "*"   # reads the EEG stream BrainAccess Board publishes
+
+[tasks]
+start = "python app.py"
+analyze = "python tools/analyze.py"
+test = "pytest -q tests"

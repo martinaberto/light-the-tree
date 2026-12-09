@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light the Tree – test bench</title>
+<!--
+  The screens of the iOS app, drawn from the Python game (christmas/game.py).
+  This page has no logic of its own: it asks /api/state ten times a second and sends taps to /api/<action>.
+  Keep the texts in step with the Swift views (ChristmasTree/Views).
+-->
+<style>
+  :root {
+    --bg: #0B111C; --card: #131B29; --card-hi: #17233A; --border: #2A3448; --track: #1C2638;
+    --text: #E9EDF5; --text2: #9AA4B8; --accent: #5BE3C4; --button: #2E8A76; --gold: #F4C24D;
+    font-family: -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  }
+  body { margin: 0; background: #05080e; display: grid; place-items: center; min-height: 100vh; }
+  .phone { position: relative; width: 390px; height: 844px; background: var(--bg); border-radius: 50px;
+           border: 10px solid #1d1f24; box-sizing: border-box; overflow: hidden; color: var(--text);
+           box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 40px 24px 24px; }
+  .header { display: flex; justify-content: space-between; align-items: center; height: 36px; flex: none; }
+  .brand { font-weight: 800; font-size: 17px; }
+  .logo { height: 14px; display: block; }
+  .muted { color: var(--text2); font-size: 14px; }
+  h1 { font-size: 34px; margin: 20px 0 0; font-weight: 700; letter-spacing: -.3px; }
+  h1.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { color: var(--text2); font-size: 16px; line-height: 1.35; margin: 8px 0 0; }
+  .pill { display: flex; align-items: center; gap: 7px; background: var(--card); border-radius: 99px;
+          padding: 7px 12px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; box-sizing: border-box; border: 1px solid transparent; }
+  .card.hi { background: var(--card-hi); border-color: rgba(91,227,196,.6); }
+  .buttons { display: flex; gap: 12px; margin-top: 16px; flex: none; }
+  button { font: inherit; font-size: 17px; font-weight: 700; height: 54px; border-radius: 16px; cursor: pointer; }
+  .primary { flex: 1; background: var(--button); color: #fff; border: none; }
+  .primary:disabled { background: var(--track); color: rgba(154,164,184,.6); cursor: default; }
+  .secondary { min-width: 114px; padding: 0 20px; background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .tree { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .tree svg { max-width: 100%; max-height: 100%; height: 100%; }
+  .grow { flex: 1; }
+  .ring { display: grid; place-items: center; margin: 28px auto; width: 200px; height: 200px; position: relative; flex: none; }
+  .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ring .center { text-align: center; }
+  .ring .big { font-size: 52px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+  .row .status { margin-left: auto; font-size: 14px; color: var(--text2); }
+  .row.active { font-weight: 600; } .row.active .status { color: var(--gold); }
+  .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 12px; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 4px; transition: width .25s; }
+  .toggle { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--text2); font-size: 14px; }
+  .win-title { font-size: 52px; font-weight: 900; color: var(--gold); text-align: center; margin-top: 16px; letter-spacing: 1px; }
+  .win-sub { font-size: 24px; font-weight: 700; text-align: center; }
+  .win-text { color: var(--text2); text-align: center; font-size: 16px; line-height: 1.4; }
+  canvas.snow { position: absolute; inset: 0; pointer-events: none; }
+  .note { color: #667; font: 12px -apple-system, "Segoe UI", sans-serif; text-align: center; margin-top: 14px; }
+  .card.tap { cursor: pointer; } .card.tap:hover { filter: brightness(1.15); }
+  .row.tap .status { color: var(--accent); font-weight: 600; }
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%;
+             display: inline-block; animation: spin 1s linear infinite; vertical-align: -3px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  body { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: center; gap: 32px; padding: 24px; box-sizing: border-box; }
+  .panel { width: 280px; color: #C9D1DE; font: 14px -apple-system, "Segoe UI", sans-serif; line-height: 1.45; }
+  .panel h2 { font-size: 15px; margin: 0 0 4px; color: #fff; }
+  .panel p { color: #8892a4; margin: 0 0 14px; font-size: 13px; }
+  .panel label { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+  .panel button { height: 36px; font-size: 14px; font-weight: 600; border-radius: 10px; background: #1c2638; color: #fff;
+                  border: 1px solid #2A3448; padding: 0 14px; margin-top: 8px; }
+  .panel .state { margin-top: 18px; padding: 10px 12px; background: #10161f; border-radius: 10px; font: 12px ui-monospace, Consolas, monospace; color: #8892a4; white-space: pre; }
+  .panel { width: min(860px, 100%); }
+  .lab-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; align-items: start; }
+  .lab-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  @media (max-width: 760px) { .lab-grid { grid-template-columns: 1fr; } }
+  .lab-card { background: #10161f; border-radius: 10px; padding: 10px 12px; }
+  .nums.wrap { white-space: normal; }
+  .lab-card h3 { margin: 0 0 6px; font-size: 12px; color: #8892a4; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+  .lab-card canvas { display: block; width: 100%; }
+  table.el { width: 100%; border-collapse: collapse; font: 12px ui-monospace, Consolas, monospace; }
+  table.el td, table.el th { padding: 2px 4px; text-align: right; color: #8892a4; font-weight: normal; }
+  table.el td:first-child, table.el th:first-child { text-align: left; }
+  table.el tr.alpha td { color: #E9EDF5; }
+  .ok { color: #5BE3C4 !important; } .bad { color: #EE6B5D !important; }
+  .nums { font: 12px ui-monospace, Consolas, monospace; color: #8892a4; white-space: pre; }
+  .panel input[type=text] { flex: 1; background: #1c2638; color: #fff; border: 1px solid #2A3448; border-radius: 8px; padding: 6px 8px; font: inherit; }
+  .path { font: 11px ui-monospace, Consolas, monospace; color: #667; word-break: break-all; }
+  .offline { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #EE6B5D; color: #fff; padding: 8px 14px; border-radius: 8px; font: 14px -apple-system, "Segoe UI", sans-serif; }
+</style>
+</head>
+<body>
+<div>
+  <div class="phone" id="phone"></div>
+  <div class="note">Test bench · the algorithm runs in Python · <span id="hint"></span></div>
+</div>
+<div class="panel" id="panel"></div>
+<div class="offline" id="offline" hidden>The Python app is not running. Start it with <b>pixi run start</b>.</div>
+
+<script>
+// ═════════════════════════ Talking to Python ═════════════════════════
+let S = null;   // the latest state from /api/state
+
+async function act(name, args = {}) {
+  await fetch(`/api/${name}`, { method: "POST", body: JSON.stringify(args) });
+  await refresh();
+}
+
+async function refresh() {
+  try {
+    const response = await fetch("/api/state");
+    S = await response.json();
+    document.getElementById("offline").hidden = true;
+    playNewChimes();
+    render();
+  } catch {
+    document.getElementById("offline").hidden = false;
+  }
+}
+setInterval(refresh, 100);
+
+// ═════════════════════════ Feedback.swift (sound only) ═════════════════════════
+let audio = null, lastEventId = null;
+// Browsers only let a page make sound after a click or key press on it, so the sound is switched
+// on at the first one (a tap in the app, or anywhere on the page). Until then a hint is shown.
+const soundHint = document.createElement("div");
+soundHint.textContent = "🔇 Click anywhere to turn on the chimes";
+soundHint.style.cssText = "position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;padding:8px 14px;" +
+  "border-radius:10px;background:#1c2233;color:#F5C34F;font:14px -apple-system,'Segoe UI',sans-serif;cursor:pointer";
+document.addEventListener("DOMContentLoaded", () => document.body.appendChild(soundHint));
+function unlockSound() {
+  audio = audio || new AudioContext();
+  audio.resume().then(() => { if (audio.state === "running") soundHint.remove(); });
+}
+["pointerdown", "keydown"].forEach(type => document.addEventListener(type, unlockSound, true));
+function chime(notes, spacing = 0.15) {
+  if (!audio || audio.state !== "running") return;   // no sound until the first click
+  const start = audio.currentTime + 0.02;
+  notes.forEach((frequency, i) => {
+    [[1, 0.15], [2, 0.045]].forEach(([harmonic, volume]) => {
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.frequency.value = frequency * harmonic;
+      const t0 = start + i * spacing;
+      gain.gain.setValueAtTime(volume, t0);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t0); osc.stop(t0 + 2);
+    });
+  });
+}
+// Guided recording: the instruction is spoken, so it can be followed with eyes closed.
+function say(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const words = new SpeechSynthesisUtterance(text);
+  words.rate = 0.95;
+  setTimeout(() => speechSynthesis.speak(words), 400);   // after the chime
+}
+function playNewChimes() {
+  const events = S.events;
+  if (lastEventId === null) { lastEventId = events.length ? events[events.length - 1].id : 0; return; }
+  for (const e of events) {
+    if (e.id <= lastEventId) continue;
+    lastEventId = e.id;
+    if (e.kind === "calibration") chime({ 2: [880], 3: [784, 1047], 4: [1047, 1319, 1568] }[e.value] || []);
+    if (e.kind === "color") chime([[523, 659, 784, 1047][S.settings.bulbColors.indexOf(e.value)]]);
+    if (e.kind === "star") chime([1047, 1319, 1568, 2093], 0.18);
+    if (e.kind === "protocol") { chime([660]); say(e.value); }
+  }
+}
+
+// ═════════════════════════ Views ═════════════════════════
+const BulbHex = { red: "#EE6B5D", teal: "#52DFC0", purple: "#A79CFF", yellow: "#F5C34F" };
+const clock = s => { const w = Math.round(s); return `${Math.floor(w / 60)}:${String(w % 60).padStart(2, "0")}`; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LOGO = `<img class="logo" src="assets/brainaccess-logo.png" alt="BrainAccess">`;
+
+function treeSVG(litColors, starLit) {
+  const colors = S.settings.bulbColors, rows = S.settings.layout;
+  const size = 13, gap = 23, starH = 34, trunkH = 30;
+  const widest = Math.max(...rows.map(r => r.length));
+  const W = widest * size + (widest - 1) * gap;
+  const H = starH + rows.length * size + trunkH + (rows.length + 1) * gap;
+  const cx = W / 2;
+  let s = `<svg viewBox="-40 -40 ${W + 80} ${H + 50}" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <radialGradient id="halo"><stop offset="0" stop-color="#F4C24D" stop-opacity=".35"/><stop offset="1" stop-color="#F4C24D" stop-opacity="0"/></radialGradient>
+      ${colors.map(c => `<filter id="glow-${c}" x="-300%" y="-300%" width="700%" height="700%">
+        <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="${BulbHex[c]}" flood-opacity=".9"/>
+        <feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="${BulbHex[c]}" flood-opacity=".5"/></filter>`).join("")}
+      <filter id="glow-star" x="-200%" y="-200%" width="500%" height="500%"><feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#F4C24D"/></filter>
+    </defs>`;
+  const sy = starH / 2;
+  if (starLit) s += `<circle cx="${cx}" cy="${sy}" r="70" fill="url(#halo)"/>`;
+  const star = "M0 -15 L4.4 -4.6 L15 -4.6 L6.6 2.2 L9.4 13 L0 6.6 L-9.4 13 L-6.6 2.2 L-15 -4.6 L-4.4 -4.6 Z";
+  s += starLit
+    ? `<path d="${star}" transform="translate(${cx} ${sy})" fill="#F4C24D" filter="url(#glow-star)"/>`
+    : `<path d="${star}" transform="translate(${cx} ${sy})" fill="none" stroke="#3A4663" stroke-width="2" stroke-linejoin="round"/>`;
+  rows.forEach((row, r) => {
+    const y = starH + gap + r * (size + gap) + size / 2;
+    const rowW = row.length * size + (row.length - 1) * gap;
+    row.forEach((color, c) => {
+      const x = cx - rowW / 2 + c * (size + gap) + size / 2;
+      const lit = colors.indexOf(color) < litColors;
+      s += `<circle cx="${x}" cy="${y}" r="${size / 2}" fill="${lit ? BulbHex[color] : "#29334A"}" ${lit ? `filter="url(#glow-${color})"` : ""}/>`;
+    });
+  });
+  const ty = starH + gap + rows.length * (size + gap);
+  s += `<rect x="${cx - 11}" y="${ty}" width="22" height="${trunkH}" rx="4" fill="#29324A"/></svg>`;
+  return s;
+}
+
+const icon = {
+  done: `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="#5BE3C4" stroke-width="1.6"/><path d="M6 10.2l2.6 2.6L14 7.6" fill="none" stroke="#5BE3C4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  active: `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="#F4C24D" stroke-width="1.6"/><path d="M10 5.5V10l3 2" fill="none" stroke="#F4C24D" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  pending: `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="#2A3448" stroke-width="1.6"/></svg>`,
+  play: `<svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5" fill="none" stroke="#5BE3C4" stroke-width="1.6"/><path d="M8.3 6.6v6.8l5.4-3.4z" fill="#5BE3C4"/></svg>`,
+};
+
+function welcomeScreen() {
+  const c = S.connection;
+  return `<div class="screen">
+    <div class="header">${LOGO}</div>
+    <h1>Light the tree</h1>
+    <p class="sub">A Christmas tree you light up with your brain. Put on your BrainAccess headset, switch it on and connect.</p>
+    <div class="tree" style="margin:20px 0">${treeSVG(0, false)}</div>
+    ${c.state === "failed" ? `<div class="card" style="color:var(--gold)">⚠ ${esc(c.message)}</div>` : ""}
+    <div class="buttons">
+      <button class="secondary" onclick="act('startDemo')">Try demo</button>
+      <button class="primary" onclick="act('chooseHeadset')">Connect headset</button>
+    </div></div>`;
+}
+
+// HeadsetPickerView.swift. Lists the headsets BrainAccess Board is streaming (no signal bars).
+function pickerScreen() {
+  const rows = S.foundHeadsets.map(d => {
+    const mine = S.connection.state === "connecting" && S.connection.name === d.name;
+    const dim = S.isConnecting && !mine;
+    return `<div class="card ${mine ? "hi" : ""} ${S.isConnecting ? "" : "tap"}" style="opacity:${dim ? .4 : 1}"
+                 ${S.isConnecting ? "" : `onclick='act("connect", ${esc(JSON.stringify({ name: d.name }))})'`}>
+      <div class="row" style="gap:14px">
+        <span style="font-size:24px">🧠</span>
+        <div><div style="font-size:17px;font-weight:600">${esc(d.name)}</div>
+             <div style="font-size:14px;color:${mine ? "var(--gold)" : "var(--text2)"}">${mine ? "Connecting…" : esc(d.model)}</div></div>
+        <span style="margin-left:auto">${mine ? `<span class="spinner" style="border-top-color:var(--accent)"></span>` : ""}</span>
+      </div></div>`;
+  }).join("");
+  const searching = S.isConnecting ? "" : `
+    <div style="color:var(--text2);font-size:15px;padding:8px 4px"><span class="spinner" style="border-top-color:var(--text2)"></span>
+      ${S.foundHeadsets.length ? "Looking for more headsets in Board…" : "Looking for headsets in Board…"}</div>
+    ${S.isScanSlow && !S.foundHeadsets.length ? `<div class="card" style="color:var(--gold);font-size:14px">⚠ No headset found yet. Open BrainAccess Board, connect your headset there, and check that its LSL stream is on. Then it shows up here.</div>` : ""}`;
+  return `<div class="screen">
+    <div class="header">${LOGO}</div>
+    <h1>Choose your headset</h1>
+    <p class="sub">Switch on your headset and pick it below. Its name ends with the number printed on it, for example BA HALO 108.</p>
+    <div class="rows" style="margin-top:24px">${rows}${searching}</div>
+    <div class="grow"></div>
+    <div class="buttons"><button class="secondary" style="flex:1" onclick="act('cancelChoosingHeadset')">Cancel</button></div>
+  </div>`;
+}
+
+function calibrationScreen() {
+  const c = S.calibration, step = c.step, rec = c.isRecording, set = S.settings;
+  const key = step === 1 || step === 4 ? `${step}` : `${step}${rec ? "r" : "w"}`;
+  const titles = { 1: "Checking the fit", "2w": "Eyes open first", "2r": "Keep eyes open",
+                   "3w": "Now eyes closed", "3r": "Now close your eyes", 4: "All set" };
+  const subs = {
+    1: "Sit still while we check that every electrode touches your skin.",
+    "2w": `When you're ready, tap “Eyes open” below. Then look at the screen and breathe normally for ${set.recordSeconds} seconds.`,
+    "2r": "Look at the screen and breathe normally. We'll chime when it's done.",
+    "3w": "Tap “Eyes closed” below, then close your eyes. We'll chime when it's done, so you don't need to watch the screen.",
+    "3r": "Sit still and breathe normally. We'll chime when it's done, so you don't need to watch the screen.",
+    4: "Open your eyes. Now we know your calm level, so let's light the tree.",
+  };
+  const fraction = step === 1 ? c.secondsInStep / set.signalCheckSeconds
+                 : step === 4 ? 1 : 1 - c.secondsInStep / set.recordSeconds;
+  const circumference = 2 * Math.PI * 93;
+  const center = step === 1 ? `<div style="font-size:40px">〰</div><div class="muted">checking</div>`
+               : step === 4 ? `<div class="big">✓</div>`
+               : `<div class="big">${clock(set.recordSeconds - c.secondsInStep)}</div><div class="muted">${rec ? "left" : "tap below to start"}</div>`;
+  const row = (title, rowStep) => {
+    const done = step > rowStep, active = step === rowStep, tap = active && c.isWaitingForTap;
+    const bad = S.electrodesWithoutContact;
+    const status = rowStep === 1 ? (bad.length ? `Adjust ${bad.join(", ")}` : active ? "Checking" : "Good")
+                 : done ? "Done" : tap ? "Tap to start" : active ? "Recording" : "Waiting";
+    const ic = done ? icon.done : tap ? icon.play : active ? icon.active : icon.pending;
+    return `<div class="card ${active ? "hi" : ""} ${tap ? "tap" : ""}" ${tap ? `onclick="act('startCalibrationRecording')"` : ""}>
+      <div class="row ${active ? "active" : ""} ${tap ? "tap" : ""}">${ic}<span>${title}</span><span class="status">${status}</span></div></div>`;
+  };
+  return `<div class="screen">
+    <div class="header"><span class="brand">Calibration</span><span class="muted">${step === 4 ? "Done" : `Step ${step} of 3`}</span></div>
+    <h1 class="one-line">${titles[key]}</h1>
+    <p class="sub">${subs[key]}</p>
+    <div class="ring">
+      <svg width="200" height="200" viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="93" fill="none" stroke="#1C2638" stroke-width="14"/>
+        <circle cx="100" cy="100" r="93" fill="none" stroke="#5BE3C4" stroke-width="14" stroke-linecap="round"
+                stroke-dasharray="${circumference}" stroke-dashoffset="${circumference * (1 - Math.min(1, fraction))}"/>
+      </svg>
+      <div class="center">${center}</div>
+    </div>
+    <div class="rows">
+      ${row("Headset fit and signal", 1)}
+      ${row(`Eyes open, ${set.recordSeconds} s`, 2)}
+      ${row(`Eyes closed, ${set.recordSeconds} s`, 3)}
+    </div>
+    <div class="grow"></div>
+    <div class="buttons">
+      <button class="secondary" onclick="act('restartCalibration')">Restart</button>
+      <button class="primary" onclick="act('startLighting')" ${step === 4 ? "" : "disabled"}>Start lighting</button>
+    </div></div>`;
+}
+
+function lightingScreen() {
+  const t = S.tree, bad = S.electrodesWithoutContact;
+  return `<div class="screen">
+    <div class="header">${LOGO}
+      <span class="pill" title="Click to disconnect" onclick="act('disconnect')"><span class="dot"></span>${esc(S.connection.name || "")} connected</span></div>
+    <h1>Light the tree</h1>
+    <p class="sub">Close your eyes and breathe slowly. As you calm down, the lights come on one colour at a time.</p>
+    <div class="tree" style="margin:16px 0">${treeSVG(t.litColors, t.starLit)}</div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;font-size:15px">
+        <span style="color:var(--text2)">${S.isPaused ? "Paused" : "Calm (alpha)"}</span>
+        <b>${t.litBulbs} of ${S.settings.bulbCount} lights</b></div>
+      <div class="bar"><div style="width:${Math.round(t.relaxation * 100)}%"></div></div>
+      ${bad.length ? `<div style="color:var(--gold);font-size:13px;margin-top:12px">⚠ Check electrode ${bad.join(", ")}</div>` : ""}
+    </div>
+    ${S.isDemo ? `<label class="toggle">Demo: simulate eyes closed
+      <input type="checkbox" ${S.lab.sim?.eyesClosed ? "checked" : ""} onchange="act('setSim', {eyes_closed: this.checked})"></label>` : ""}
+    <div class="buttons">
+      <button class="secondary" onclick="act('restartCalibration')">Calibrate</button>
+      <button class="primary" onclick="act('togglePause')">${S.isPaused ? "Resume session" : "Pause session"}</button>
+    </div></div>`;
+}
+
+function winScreen() {
+  const t = S.tree;
+  return `<canvas class="snow" id="snow" width="370" height="824"></canvas>
+    <div class="screen">
+    <div class="header">${LOGO}<span class="muted">Full tree in ${clock(t.elapsedSeconds)}</span></div>
+    <div class="win-title">YOU WIN!</div>
+    <div class="win-sub">Happy holidays</div>
+    <div class="tree" style="margin:16px 0">${treeSVG(4, true)}</div>
+    <div class="win-text">All ${S.settings.bulbCount} lights are on.</div>
+    <div class="buttons" style="margin-top:28px">
+      <button class="secondary" onclick="act('playAgain')">Play again</button>
+      <button class="primary" onclick="alert('On the iPhone this opens the share sheet with a picture of the tree.')">Share your tree</button>
+    </div></div>`;
+}
+
+let lastHTML = "";
+function render() {
+  if (!S) return;
+  const screens = { welcome: welcomeScreen, choosingHeadset: pickerScreen, calibration: calibrationScreen, lighting: lightingScreen, won: winScreen };
+  const html = (S.screen === "lighting" || S.screen === "won") && !S.tree ? lastHTML : screens[S.screen]();
+  if (html !== lastHTML) { document.getElementById("phone").innerHTML = html; lastHTML = html; }
+  document.getElementById("hint").textContent = S.isDemo ? "space: close/open the demo person's eyes" : "";
+  renderPanel();
+}
+
+// ═════════════════════════ Lab panel ═════════════════════════
+// Not part of the app: the numbers behind the screens, to check the algorithm on real heads.
+let panelBuilt = false, noteText = "", lastProtocolHTML = "";
+function renderPanel() {
+  const panel = document.getElementById("panel");
+  if (!panelBuilt) {
+    panel.innerHTML = `
+      <h2>Lab panel</h2>
+      <p>Not part of the app. What the algorithm sees, live. Every session is saved; replay it with <b>pixi run analyze</b>.</p>
+      <div class="lab-grid"><div class="lab-col">
+      <div class="lab-card"><h3>Alpha ratio, last 60 s</h3><canvas id="chart" width="672" height="300"></canvas>
+        <div class="nums" id="legend" style="margin-top:6px"></div></div>
+      <div class="lab-card"><h3>EEG, last 4 s (1–40 Hz) <span id="trace-scale" class="nums" style="text-transform:none"></span></h3><canvas id="traces" width="672" height="240"></canvas></div>
+      </div><div class="lab-col">
+      <div class="lab-card"><h3>Electrodes</h3><div id="electrodes"></div></div>
+      <div class="lab-card" id="simCard"><h3>Demo person</h3>
+        <label><input type="checkbox" id="simEyes" onchange="act('setSim', {eyes_closed: this.checked})"> Eyes closed <span style="color:#8892a4">(space)</span></label>
+        <label><input type="checkbox" id="simO1" onchange="act('setSim', {o1_contact: this.checked})"> O1 touches the skin</label></div>
+      <div class="lab-card"><h3>Guided recording</h3>
+        <div id="protocol"></div></div>
+      <div class="lab-card"><h3>Marker</h3>
+        <div style="display:flex;gap:8px"><input type="text" id="note" placeholder="e.g. eyes closed now, blinked, moved">
+        <button style="margin:0" onclick="addNote()">Add</button></div>
+        <div class="path" id="recording" style="margin-top:8px"></div></div>
+      </div></div>`;
+    document.getElementById("note").addEventListener("keydown", e => { if (e.key === "Enter") addNote(); });
+    panelBuilt = true;
+  }
+  const lab = S.lab, c = S.calibration, t = S.tree;
+
+  // Electrodes table
+  const rows = S.electrodes.map(label => {
+    const inUse = S.channels.includes(label), touching = S.contact[label];
+    const ratio = lab.channelRatios[label];
+    return `<tr class="${inUse ? "alpha" : ""}"><td>${esc(label)}${inUse ? " ●" : ""}</td>
+      <td class="${touching === true ? "ok" : touching === false ? "bad" : ""}">${touching === undefined ? "?" : touching ? "good" : "BAD"}</td>
+      <td>${lab.rms[label] ?? "–"} µV</td><td>${ratio === undefined ? "–" : ratio.toFixed(3)}</td></tr>`;
+  }).join("");
+  document.getElementById("electrodes").innerHTML = S.electrodes.length
+    ? `<table class="el"><tr><th>electrode</th><th>signal</th><th>RMS</th><th>alpha</th></tr>${rows}</table>
+       <div class="nums wrap" style="margin-top:6px">● = used for alpha (average of these). BAD = no skin contact, or signal too big (&gt;200 µV) or flat<br>names: ${esc(S.namesFrom)}</div>`
+    : `<div class="nums">Not streaming.</div>`;
+
+  // Numbers under the chart
+  const f = x => x === null || x === undefined ? "  –  " : x.toFixed(3);
+  const ratio = c.eyesOpenAlpha && c.eyesClosedAlpha ? (c.eyesClosedAlpha / c.eyesOpenAlpha).toFixed(2) + "×" : "–";
+  document.getElementById("legend").textContent =
+    `alpha now  ${f(lab.alphaNow)}    smoothed  ${f(t?.smoothedAlpha)}\n` +
+    `EO ${f(c.eyesOpenAlpha)}   EC ${f(c.eyesClosedAlpha)}   EC/EO ${ratio}\n` +
+    `relaxation ${t ? t.relaxation.toFixed(2) : "–"}   screen ${S.screen}${S.isPaused ? " (paused)" : ""}`;
+
+  document.getElementById("simCard").hidden = !lab.sim;
+
+  // Guided recording
+  const p = lab.protocol;
+  const protocolHTML = !lab.recording ? `<div class="nums">Connect a headset first.</div>`
+    : p ? `<div style="font-size:22px;font-weight:700;color:var(--gold)">${esc(p.label)}</div>
+           <div class="nums" style="margin:4px 0 8px">${Math.ceil(p.secondsLeft)} s left · step ${p.step} of ${p.steps}</div>
+           <button style="margin:0" onclick="act('stopProtocol')">Stop</button>`
+    : `<div style="margin-bottom:10px;color:#8892a4;font-size:13px;line-height:1.45">A voice guides you through 5 rounds of 30 s eyes open and 30 s eyes closed, then blinks, jaw clenching and O1 lifted (about 6½ minutes), and marks every switch. Best right after calibrating, before Start lighting. Turn the sound on.</div>
+       <button style="margin:0" onclick="act('startProtocol')">Start</button>`;
+  if (protocolHTML !== lastProtocolHTML) document.getElementById("protocol").innerHTML = lastProtocolHTML = protocolHTML;
+  if (lab.sim) {
+    document.getElementById("simEyes").checked = lab.sim.eyesClosed;
+    document.getElementById("simO1").checked = lab.sim.o1Contact;
+  }
+  document.getElementById("recording").textContent = lab.recording ? `Recording to ${lab.recording}` : "Not recording.";
+  drawChart();
+  drawTraces();
+}
+
+function addNote() {
+  const input = document.getElementById("note");
+  if (!input.value.trim()) return;
+  act("mark", { text: input.value.trim() });
+  input.value = "";
+}
+
+function drawChart() {
+  const canvas = document.getElementById("chart"), ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height, pad = 40;
+  ctx.clearRect(0, 0, W, H);
+  const history = S.lab.history, c = S.calibration;
+  const now = history.length ? history[history.length - 1][0] : 0;
+  const values = history.map(h => h[1]).concat([c.eyesOpenAlpha, c.eyesClosedAlpha].filter(v => v !== null));
+  const top = Math.min(1, Math.max(0.2, ...values) * 1.15);
+  const x = time => pad + (1 - (now - time) / 60) * (W - pad - 8);
+  const y = v => H - 20 - (v / top) * (H - 30);
+
+  ctx.font = "18px Consolas, monospace"; ctx.fillStyle = "#56607a"; ctx.strokeStyle = "#1c2638"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = top * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad, y(v)); ctx.lineTo(W, y(v)); ctx.stroke();
+    ctx.fillText(v.toFixed(2), 0, y(v) + 6);
+  }
+  const hline = (v, color, label, dash = []) => {
+    if (v === null || v === undefined) return;
+    ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(pad, y(v)); ctx.lineTo(W, y(v)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = color; ctx.fillText(label, W - 40, y(v) - 5);
+  };
+  // Calibration levels, and the alpha each light needs (relaxation level -> alpha)
+  if (c.eyesOpenAlpha !== null && c.eyesClosedAlpha !== null) {
+    const range = Math.max(c.eyesClosedAlpha - c.eyesOpenAlpha, c.eyesOpenAlpha * S.settings.minimumAlphaRise);
+    S.settings.colorLevels.forEach((level, i) => hline(c.eyesOpenAlpha + level * range, BulbHex[S.settings.bulbColors[i]] + "88", "", [4, 6]));
+    hline(c.eyesOpenAlpha + S.settings.starLevel * range, "#F4C24D88", "★", [4, 6]);
+  }
+  hline(c.eyesOpenAlpha, "#9AA4B8", "EO");
+  hline(c.eyesClosedAlpha, "#F4C24D", "EC");
+
+  // Alpha ratio: grey during calibration, teal while lighting
+  ctx.lineWidth = 2;
+  for (let i = 1; i < history.length; i++) {
+    const [t0, v0] = history[i - 1], [t1, v1, , screen] = history[i];
+    ctx.strokeStyle = screen === "lighting" || screen === "won" ? "#5BE3C4" : "#9AA4B8";
+    ctx.beginPath(); ctx.moveTo(x(t0), y(v0)); ctx.lineTo(x(t1), y(v1)); ctx.stroke();
+  }
+}
+
+function drawTraces() {
+  const canvas = document.getElementById("traces"), ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const labels = S.electrodes.filter(l => S.lab.trace[l]);
+  if (!labels.length) return;
+  const band = H / labels.length;
+  // One scale for all traces, so they can be compared: the smallest of 1, 2, 5, 10, 20, 50 … µV
+  // that fits the largest signal. Real EEG is tens of µV; a dead or synthetic channel much less.
+  const values = labels.flatMap(l => S.lab.trace[l].map(Math.abs)).sort((a, b) => a - b);
+  const peak = values[Math.floor(values.length * 0.98)] || 0;
+  let range = 1;
+  for (const step of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]) { range = step; if (peak <= step) break; }
+  document.getElementById("trace-scale").textContent = `· each row ±${range} µV`;
+  ctx.font = "18px Consolas, monospace";
+  labels.forEach((label, i) => {
+    const data = S.lab.trace[label], mid = band * (i + 0.5);
+    const scale = (band * 0.45) / range;
+    const inUse = S.channels.includes(label);
+    ctx.strokeStyle = inUse ? "#5BE3C4" : "#56607a"; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    data.forEach((v, n) => {
+      const px = 50 + (n / (data.length - 1)) * (W - 50), py = mid - Math.max(-band / 2, Math.min(band / 2, v * scale));
+      n ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    });
+    ctx.stroke();
+    ctx.fillStyle = inUse ? "#E9EDF5" : "#56607a"; ctx.fillText(label, 0, mid + 6);
+  });
+}
+
+// Snow for the win screen.
+const flakes = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), speed: 0.01 + Math.random() * 0.02, size: 1 + Math.random() }));
+(function snow() {
+  const canvas = document.getElementById("snow");
+  if (canvas) {
+    const ctx = canvas.getContext("2d"), time = performance.now() / 1000;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    for (const f of flakes) {
+      const y = ((f.y + time * f.speed) % 1) * canvas.height;
+      const x = (f.x + Math.sin(time * 0.5 + f.x * 10) * 0.01) * canvas.width;
+      ctx.beginPath(); ctx.arc(x, y, f.size, 0, 2 * Math.PI); ctx.fill();
+    }
+  }
+  requestAnimationFrame(snow);
+})();
+
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && S?.lab.sim && e.target.tagName !== "INPUT") {
+    e.preventDefault();
+    act("setSim", { eyes_closed: !S.lab.sim.eyesClosed });
+  }
+});
+
+refresh();
+</script>
+</body>
+</html>
