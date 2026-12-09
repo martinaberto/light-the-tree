@@ -4,7 +4,7 @@ A Christmas tree you light up with your brain. Put on a BrainAccess EEG headset,
 and relax: as your alpha waves rise, the lights come on one colour at a time, and when you stay
 calm long enough the star lights up.
 
-![The app: start screen, calibration, the tree lighting up, and the win screen](docs/screens.png)
+![The app: calibration, the empty tree, the tree lighting up, and the win screen](docs/screens.png)
 
 A small iPhone app (SwiftUI) built on the **BrainAccessKit** iOS SDK, made to be read, changed and
 forked. How it was built: [the blog post](https://www.brainaccess.ai/light-up-a-christmas-tree-with-your-brain-how-to-build-an-iphone-bci-app-with-claude-code-and-our-mobile-sdk/).
