@@ -13,9 +13,10 @@ forked. How it was built: [the blog post](https://www.brainaccess.ai/light-up-a-
 - **Try it on your PC** with the Python version: [start here](test-bench/README.md)
 
 > **The BrainAccess mobile SDK** (which includes BrainAccessKit for iOS) is not part of this
-> repository. It is free for BrainAccess customers: request access at
-> [brainaccess@neurotechnology.com](mailto:brainaccess@neurotechnology.com) and you will receive
-> a download link.
+> repository. **Until January 6** anyone can download it for free from
+> [brainaccess.ai/download](https://www.brainaccess.ai/download) (`BrainAccessKit-iOS.zip`).
+> After that it stays free for BrainAccess customers: request access at
+> [brainaccess@neurotechnology.com](mailto:brainaccess@neurotechnology.com).
 
 ## Run it on your iPhone
 
@@ -30,8 +31,8 @@ You need:
 ### 1. Build
 
 1. Download this repository (**Code → Download ZIP**, or `git clone`).
-2. Unzip `BrainAccessKit-1.0.0.zip` into the repository folder, so it looks like this (the
-   folder name must be exactly `BrainAccessKit-1.0.0`):
+2. Unzip `BrainAccessKit-iOS.zip` and put the `BrainAccessKit-1.0.0` folder it contains into the
+   repository folder, so it looks like this (the folder name must be exactly `BrainAccessKit-1.0.0`):
 
    ```
    ChristmasTree.xcodeproj
